@@ -183,10 +183,11 @@ test('rejects incomplete, malformed, bundled, and unreviewed audit findings', (t
   assert.throws(() => verifyPatchedAuditEvidence([{ ...forge, severity: 'critical' }], root, expected), /Unreviewed/);
 });
 
-test('the real frozen Expo graph and every representative consumer path contain the reviewed patches', () => {
-  const actual = verifyPatchedAuditEvidence([forge, braces]);
+test('the frozen Expo graph resolves upstream Forge and preserves the reviewed braces patch', () => {
+  const actual = verifyPatchedAuditEvidence([braces]);
   assert.ok(actual.visitedPackages > 400);
-  assert.ok(actual.packages.some(item => item.name === 'node-forge' && item.version === '1.4.0'));
+  assert.ok(actual.packages.some(item => item.name === 'node-forge' && item.version === '1.4.3'));
   assert.ok(actual.packages.some(item => item.name === 'braces' && item.version === '3.0.3'));
-  assert.equal(actual.checkedPaths, 2);
+  assert.equal(actual.checkedPaths, 1);
+  assert.throws(() => verifyPatchedAuditEvidence([forge]), /version/i);
 });

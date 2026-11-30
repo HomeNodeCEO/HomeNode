@@ -13,28 +13,19 @@ const expoRequire = createRequire(require.resolve('expo/package.json'));
 const expoCliRequire = createRequire(expoRequire.resolve('@expo/cli/package.json'));
 const expoMetroRequire = createRequire(expoCliRequire.resolve('@expo/metro/package.json'));
 const metroRoot = path.dirname(expoMetroRequire.resolve('metro/package.json'));
-const imageSizeModule = require.resolve('image-size', { paths: [metroRoot] });
-const metroAssets = require(path.join(metroRoot, 'src/Assets.js')) as {
+const reactNativeRequire = createRequire(require.resolve('react-native/package.json'));
+const nativeCliRequire = createRequire(reactNativeRequire.resolve('@react-native/community-cli-plugin/package.json'));
+const nativeMetroRequire = createRequire(nativeCliRequire.resolve('metro/package.json'));
+const imageSizeModule = nativeMetroRequire.resolve('image-size');
+type MetroAssets = {
   getAssetSize: (type: string, content: Uint8Array, filePath: string) => { width: number; height: number } | null;
   getAssetData: (
     assetPath: string, localPath: string, plugins: string[], platform: string | null, publicPath: string,
   ) => Promise<{ width: number; height: number; type: string }>;
 };
 
-type ZodSchema = {
-  parse: (input: unknown) => Record<string, unknown>;
-  safeParse: (input: unknown) => { success: boolean };
-};
-
-type ZodV4 = {
-  base64: () => ZodSchema;
-  object: (shape: Record<string, ZodSchema>) => ZodSchema & {
-    catchall: (schema: ZodSchema) => ZodSchema;
-    passthrough: () => ZodSchema;
-  };
-  string: () => ZodSchema;
-  unknown: () => ZodSchema;
-};
+const metroAssets = require(path.join(metroRoot, 'src/Assets.js')) as MetroAssets;
+const nativeMetroAssets = nativeMetroRequire('./src/Assets.js') as MetroAssets;
 
 test('Expo tooling YAML parser budgets empty merge sources without breaking normal merges', () => {
   const xcprettyRequire = createRequire(expoCliRequire.resolve('@expo/xcpretty'));
@@ -97,7 +88,7 @@ test('fixed image-size rejects malformed boxes without blocking the build proces
   }
 });
 
-test('Expo Metro reads image-size v2 buffers and local asset files', async () => {
+test('Expo and React Native Metro read buffers and local asset files', async () => {
   const imagePath = path.join(mobileRoot, 'assets', 'icon.png');
   const content = readFileSync(imagePath);
   const { imageSize } = require(imageSizeModule) as {
@@ -105,46 +96,24 @@ test('Expo Metro reads image-size v2 buffers and local asset files', async () =>
   };
   const expected = imageSize(content);
   assert.ok(expected.width > 0 && expected.height > 0);
-  assert.deepEqual(metroAssets.getAssetSize('png', content, imagePath), {
-    width: expected.width, height: expected.height,
-  });
-  const asset = await metroAssets.getAssetData(imagePath, 'assets/icon.png', [], null, '/assets');
-  assert.equal(asset.type, 'png');
-  assert.equal(asset.width, expected.width);
-  assert.equal(asset.height, expected.height);
-});
-
-// Expo currently pins Zod 3.x, whose package also exposes an affected v4
-// preview subpath. The lockfile patch backports the Zod 4.4.0 guards without
-// forcing Expo across an unsupported major-version boundary.
-test('patched Expo Zod v4 rejects whitespace in Base64 input', () => {
-  const zod = expoCliRequire('zod/v4') as ZodV4;
-  const schema = zod.base64();
-
-  assert.equal(schema.safeParse('MTIz').success, true);
-  for (const input of ['123 ', ' 123', '12 3', 'MTI\n', 'MTI\t']) {
-    assert.equal(schema.safeParse(input).success, false, `accepted ${JSON.stringify(input)}`);
+  for (const assets of [metroAssets, nativeMetroAssets]) {
+    assert.deepEqual(assets.getAssetSize('png', content, imagePath), {
+      width: expected.width, height: expected.height,
+    });
+    const asset = await assets.getAssetData(imagePath, 'assets/icon.png', [], null, '/assets');
+    assert.equal(asset.type, 'png');
+    assert.equal(asset.width, expected.width);
+    assert.equal(asset.height, expected.height);
   }
 });
 
-test('patched Expo Zod v4 object catchalls cannot replace the result prototype', () => {
-  const zod = expoCliRequire('zod/v4') as ZodV4;
-  const input = JSON.parse('{"__proto__":{"isAdmin":true},"name":"alice"}') as Record<string, unknown>;
-  const schemas = [
-    zod.object({ name: zod.string() }).passthrough(),
-    zod.object({ name: zod.string() }).catchall(zod.unknown()),
-  ];
-
-  for (const schema of schemas) {
-    const parsed = schema.parse(input);
-    assert.equal(Object.getPrototypeOf(parsed), Object.prototype);
-    assert.equal(Object.hasOwn(parsed, '__proto__'), false);
-    assert.equal('isAdmin' in parsed, false);
-  }
+test('the frozen Expo toolchain has removed the vulnerable Zod dependency', () => {
+  const lockfile = readFileSync(path.join(mobileRoot, 'pnpm-lock.yaml'), 'utf8');
+  assert.doesNotMatch(lockfile, /^  ['"]?zod@/m);
 });
 
-test('patched Expo yargs config extension cannot replace the result prototype', async () => {
-  const yargsRoot = path.dirname(expoCliRequire.resolve('yargs/package.json'));
+test('patched Metro yargs config extension cannot replace the result prototype', async () => {
+  const yargsRoot = path.dirname(nativeMetroRequire.resolve('yargs/package.json'));
   const { applyExtends } = await import(
     pathToFileURL(path.join(yargsRoot, 'build/lib/utils/apply-extends.js')).href
   ) as {
@@ -164,12 +133,12 @@ test('patched Expo yargs config extension cannot replace the result prototype', 
   assert.equal(merged.name, 'alice');
 });
 
-test('Expo xcode tooling resolves the patched uuid release', () => {
-  const xcodeRoot = path.dirname(expoCliRequire.resolve('xcode/package.json'));
-  const uuidPackage = require(
-    require.resolve('uuid/package.json', { paths: [xcodeRoot] }),
-  ) as { version: string };
-  assert.equal(uuidPackage.version, '11.1.1');
+test('Expo xcode tooling generates identifiers without the old uuid dependency', () => {
+  const configPluginsRequire = createRequire(expoCliRequire.resolve('@expo/config-plugins/package.json'));
+  const xcodePackagePath = configPluginsRequire.resolve('xcode/package.json');
+  const xcodePackage = require(xcodePackagePath) as { dependencies?: Record<string, string> };
+  assert.equal(xcodePackage.dependencies?.uuid, undefined);
+  const xcodeRoot = path.dirname(xcodePackagePath);
   const xcode = require(xcodeRoot) as {
     project: (filename: string) => {
       hash: { project: { objects: Record<string, unknown> } };
@@ -191,7 +160,8 @@ test('Expo CLI resolves the patched compression release', verifyPatchedCompressi
 
 /** Verify Expo's minimatch path cannot resolve the vulnerable expansion parser. */
 function verifyPatchedBraceExpansionResolution() {
-  const minimatchRequire = createRequire(expoCliRequire.resolve('minimatch/package.json'));
+  const globRequire = createRequire(expoCliRequire.resolve('glob/package.json'));
+  const minimatchRequire = createRequire(globRequire.resolve('minimatch/package.json'));
   const braceExpansionPackage = minimatchRequire('brace-expansion/package.json') as { version: string };
   assert.equal(braceExpansionPackage.version, '5.0.12');
 }

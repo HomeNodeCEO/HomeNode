@@ -94,6 +94,7 @@ import { createApplicationStartupResources } from "./application/startupResource
 import { createRuntimeHealthHandlers } from "./security/runtimeHealth.js";
 import { createStartupInitializationRegistry } from "./security/startupInitialization.js";
 import { safeOperationalErrorCode } from "./security/safeOperationalErrorCode.js";
+import { mountGoogleSiteVerification } from "./security/googleSiteVerification.js";
 import {
   createApplicationRateLimiterOptions,
   mountApplicationRouteBoundary,
@@ -146,6 +147,7 @@ app.use(requestPerformance.middleware);
 app.use(helmet(createHelmetConfiguration()));
 app.use(securityHeaders);
 app.use(createCorsMiddleware(httpSecurity));
+mountGoogleSiteVerification(app);
 const {
   preAuthenticationApiRateLimiterOptions,
   globalApiRateLimiterOptions,

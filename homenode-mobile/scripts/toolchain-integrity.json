@@ -1,8 +1,8 @@
 {
   "node-forge": {
-    "version": "1.4.0",
+    "version": "1.4.3",
     "files": {
-      "lib/rsa.js": "f866e9c2426b2946c51edd42a1b7b7fd2dbd89628b9be01d5e2015f6758850c2"
+      "lib/rsa.js": "6632e195295ce76f6bb9131ee770dcd6cc1ee4ffac7906302208b00faf95a87f"
     }
   },
   "braces": {

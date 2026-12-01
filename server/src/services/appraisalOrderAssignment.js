@@ -79,9 +79,9 @@ export function extractAppraisalOrderAssignment(pages, normalizeAssignmentType =
     for (const [key, value] of [['subject_street_address', address.street], ['subject_city', address.city],
       ['subject_state', address.state], ['subject_zip', address.zip]]) add(key, value, addressEntry);
   } else result.unresolved.push({ field_key: 'subject_property_address', reason: 'address_components_not_safely_split' });
-  for (const [key, pattern, multiline] of [['lender_client_name', /^(?:Client|Lender\s*\/\s*Client):\s*(.+)$/i, false],
-    ['lender_client_address', /^(?:Client|Lender(?:\s*\/\s*Client)?) Address:\s*(.*)$/i, true]]) {
-    const item = read(pattern, { multiline });
+  for (const [key, pattern] of [['lender_client_name', /^(?:Client|Lender\s*\/\s*Client):\s*(.+)$/i],
+    ['lender_client_address', /^(?:Client|Lender(?:\s*\/\s*Client)?) Address:\s*(.*)$/i]]) {
+    const item = read(pattern, { multiline: true });
     if (item) add(key, item.value, item.entry, item.excerpt);
   }
   // The start of the instructions ends the order facts, even if prose later

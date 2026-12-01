@@ -30,7 +30,8 @@ function fullDocument() {
       county: 'Dallas', assessor_parcel_number: '000123', neighborhood_name: 'Example Park',
       legal_description: 'EXAMPLE PARK\r\nBLK 1\tLOT 2' }, { document_type: 'other',
       extraction_summary: { urar_subject_evidence: { source_kind: 'cad' } } }),
-    document(2001, { borrower_name: 'Example Borrower', assignment_type: 'refinance',
+    document(2001, { borrower_name: 'Example Borrower', assignment_type: 'refinance', loan_number: '00098701',
+      fha_case_number: '019-0000283',
       lender_client_name: 'Example Bank', lender_client_address: '20 Example Ave' }),
     document(3001, { offered_for_sale_prior_12_months: 'false', pud: 'false',
       hoa_dues_amount: '$120.49', hoa_frequency: 'per_year' }, { document_type: 'mls_sheet' }),
@@ -48,7 +49,7 @@ const merge = (documents, rest = {}) => mergeCustomSubjectApplication({ projecti
 
 test('every canonical Subject/assignment descriptor round-trips exact reviewed values', () => {
   const result = merge([fullDocument()], { actorUserId: 'appraiser-1', reviewer: 'Example Appraiser' });
-  assert.equal(CUSTOM_SUBJECT_FIELD_DESCRIPTORS.length, 23);
+  assert.equal(CUSTOM_SUBJECT_FIELD_DESCRIPTORS.length, 25);
   assert.deepEqual(result.subject.legal_description.lines, ['EXAMPLE PARK\r', 'BLK 1\tLOT 2']);
   assert.equal(readCustomSubjectValue(result, 'legal_description'), 'EXAMPLE PARK\r\nBLK 1\tLOT 2');
   assert.equal(result.subject.urar_subject.tax_amount, '4321.50');
@@ -56,6 +57,8 @@ test('every canonical Subject/assignment descriptor round-trips exact reviewed v
   assert.equal(result.assignmentDetails.pud, false);
   assert.equal(result.subject.urar_subject.offered_for_sale_prior_12_months, false);
   assert.deepEqual(result.assignmentDetails.assignment_types, ['refinance']);
+  assert.equal(result.assignmentDetails.loan_number, '00098701');
+  assert.equal(result.assignmentDetails.fha_case_number, '019-0000283');
   assert.deepEqual(result.subject.owner.parties, []);
   for (const definition of CUSTOM_SUBJECT_FIELD_DESCRIPTORS) {
     if (definition.key === 'listing_history_summary') continue; // Requires a separate reviewed listing-history upload.

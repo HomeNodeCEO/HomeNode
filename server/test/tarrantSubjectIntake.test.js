@@ -159,7 +159,7 @@ test('real PDF content-stream order -> reviewed workfile -> identical complete 1
     const exported = buildSfrepReportExport({ formId, savedReportFields: savedFields });
     const fields = Object.fromEntries(exported.fields.map(field => [field.fieldId, field.value]));
     for (const [id, value] of Object.entries({ AssessorsParcelNumber: pid, StreetAddress: '100 Example Dr', City: 'Arlington',
-      State: 'TX', ZipCode: '76010', County: 'Tarrant', BorrowerName: 'Taylor Example',
+      State: 'TX', ZipCode: '76010', County: 'Tarrant', BorrowerName: 'TAYLOR EXAMPLE',
       OwnerName: 'Example Taylor And Example Alex', LegalDescription: 'EXAMPLE WOODS ADDN, THE Block A Lot 9',
       NeighborhoodName: 'Example Woods Addn, The', AssignmentTypeOtherCheckBox: 'true', AssignmentTypeOtherDescription: 'Foreclosure',
       PropertyRightsAppraisedFeeSimpleCheckBox: 'true', LenderClientCompanyName: 'Example Mortgage - Collateral Management',

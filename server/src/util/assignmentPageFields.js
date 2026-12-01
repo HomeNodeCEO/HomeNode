@@ -3,7 +3,7 @@ import { isUrarPlaceholder } from './urarScalarValidation.js';
 export function assignmentIdentifier(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
-  return !isUrarPlaceholder(text) && /^(?=[A-Za-z0-9 .\/#-]*\d)[A-Za-z0-9][A-Za-z0-9 .\/#-]{0,79}$/.test(text)
+  return !isUrarPlaceholder(text) && /^(?=[A-Za-z0-9 ./#-]*\d)[A-Za-z0-9][A-Za-z0-9 ./#-]{0,79}$/.test(text)
     ? text : null;
 }
 

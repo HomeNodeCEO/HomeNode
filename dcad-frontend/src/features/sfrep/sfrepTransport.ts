@@ -366,7 +366,7 @@ function validField(value: unknown): value is SfrepField {
   if (value.sourceField === 'loan_number' || value.sourceField === 'fha_case_number') {
     const destination = value.sourceField === 'loan_number' ? 'FileNumber' : 'CaseNumber';
     if (value.fieldId !== destination || value.type !== 'TextField'
-      || !/^(?=[A-Za-z0-9 .\/#-]*\d)[A-Za-z0-9][A-Za-z0-9 .\/#-]{0,79}$/.test(value.value as string)
+      || !/^(?=[A-Za-z0-9 ./#-]*\d)[A-Za-z0-9][A-Za-z0-9 ./#-]{0,79}$/.test(value.value as string)
       || (provenance.kind === 'reviewed_document' ? provenance.documentType !== 'engagement_letter'
         : provenance.kind !== 'saved_report' || provenance.sectionKey !== 'report.assignment_details')) return false;
   }

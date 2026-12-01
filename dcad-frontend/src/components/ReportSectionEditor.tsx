@@ -221,6 +221,19 @@ export default function ReportSectionEditor({
       </fieldset>
 
       <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-900">Loan identifiers</legend>
+        <div className="grid gap-4 md:grid-cols-2">
+          {([['loan_number', 'Loan Number'], ['fha_case_number', 'FHA Case Number']] as const).map(([key, label]) => (
+            <label key={key} className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</span>
+              <input type="text" maxLength={80} className="input input-bordered mt-1 w-full bg-white"
+                value={assignment[key] || ""} onChange={(event) => updateAtPath([key], event.target.value)} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-4">
         <legend className="px-1 text-sm font-semibold text-slate-900">Planned Unit Development</legend>
         <div className="mt-1 max-w-xs">
           {checkboxOption(Boolean(assignment.pud), "PUD", (checked) =>

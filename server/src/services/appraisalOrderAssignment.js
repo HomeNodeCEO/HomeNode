@@ -1,8 +1,11 @@
 import { isUrarPlaceholder, isUrarStateCode } from '../util/urarScalarValidation.js';
+import { assignmentBorrowers, assignmentIdentifier, assignmentOtherDescription } from '../util/assignmentPageFields.js';
 
 const compact = value => String(value || '').replace(/\s+/g, ' ').trim();
 const label = /^[A-Za-z][A-Za-z /()#.'`-]{0,70}\s*:/;
 const suffix = /\b(?:STREET|ST|ROAD|RD|DRIVE|DR|LANE|LN|COURT|CT|BOULEVARD|BLVD|AVENUE|AVE|PLACE|PL|CIRCLE|CIR|PARKWAY|PKWY|TRAIL|TRL|TERRACE|TER|COVE|CV|WAY)\b/gi;
+const nextOrderLabel = /\s+(?=(?:Order Number|Property County|Client Address|Lender(?:\s*\/\s*Client)? Address|Assigned On|Loan (?:Number|No\.?|#)|FHA Case (?:Number|No\.?|#)|Legal Description|Vendor(?: Mailing Address| Company Name)?|Borrower(?: Name| [12])?)\s*:)/gi;
+const orderLines = page => page.split(/\r?\n/).flatMap(line => compact(line).split(nextOrderLabel)).filter(Boolean);
 
 /** Separate only an explicitly delimited locality or one unambiguous street
  * suffix. No words are rewritten, and ambiguous city/street boundaries stay
@@ -29,10 +32,9 @@ export function assignmentPostalAddress(value) {
 export function isAppraisalOrderAssignment(pages) {
   if (!Array.isArray(pages) || pages.length > 250 || pages.some(page => typeof page !== 'string' || page.length > 500_000)
     || pages.reduce((sum, page) => sum + page.length, 0) > 4_000_000) return false;
-  const first = pages[0] || '';
-  return /^Order Information\s*$/m.test(first) && /^Order Type:\s*Residential Appraisal\b/m.test(first)
-    && /^Property Address:/m.test(first) && /^Client Address:/m.test(first)
-    && /^Transaction Type:/m.test(first) && /\bestreetamc\.com\b|E STREET (?:AMC|APPRAISAL)/i.test(pages.slice(0, 2).join('\n'));
+  const first = orderLines(pages[0] || '').join('\n');
+  return /^Order Information\s*$/im.test(first) && /^Order Type:\s*Residential Appraisal\b/im.test(first)
+    && /^Property Address:/im.test(first) && /\bestreetamc\.com\b|E STREET (?:AMC|APPRAISAL)/i.test(pages.slice(0, 2).join('\n'));
 }
 
 /** The order page owns these fields; lender instructions later in the packet
@@ -41,8 +43,8 @@ export function extractAppraisalOrderAssignment(pages, normalizeAssignmentType =
   const result = { source_kind: 'engagement_letter', source_layout: 'appraisal_order_assignment',
     review_required: true, candidates: [], conflicts: [], unresolved: [] };
   if (!isAppraisalOrderAssignment(pages)) return null;
-  const entries = pages.flatMap((page, index) => page.split(/\r?\n/).map(compact)
-    .filter(Boolean).map(line => ({ line, page: index + 1 })));
+  const entries = pages.flatMap((page, index) => (index === 0 ? orderLines(page) : page.split(/\r?\n/).map(compact).filter(Boolean))
+    .map(line => ({ line, page: index + 1 })));
   if (entries.length > 50_000 || entries.some(entry => entry.line.length > 4_000
     || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/u.test(entry.line))) {
     result.unresolved.push({ reason: 'source_input_incomplete' }); return result;
@@ -65,7 +67,7 @@ export function extractAppraisalOrderAssignment(pages, normalizeAssignmentType =
     if (multiline) for (let next = index + 1; next < entries.length && next <= index + 3; next++) {
       const continuation = entries[next];
       if (continuation.page !== page || label.test(continuation.line)
-        || /^(?:\(\s*Additional Resources\s*\)|Order Information|Borrower Information|Fee Details|Client Instructions)$/i.test(continuation.line)) break;
+        || /^(?:\(\s*Additional Resources\s*\)|Order Information|Borrower Information|Fee Details|Client Instructions|Vendor Company|Vendor Mailing|Loan Type)$/i.test(continuation.line)) break;
       lines.push(continuation.line);
     }
     return { entry, value: compact(lines.join(' ')), excerpt: [entry.line, ...lines.slice(1)].join('\n') };
@@ -77,17 +79,28 @@ export function extractAppraisalOrderAssignment(pages, normalizeAssignmentType =
     for (const [key, value] of [['subject_street_address', address.street], ['subject_city', address.city],
       ['subject_state', address.state], ['subject_zip', address.zip]]) add(key, value, addressEntry);
   } else result.unresolved.push({ field_key: 'subject_property_address', reason: 'address_components_not_safely_split' });
-  for (const [key, pattern] of [['lender_client_name', /^Client:\s*(.+)$/i],
-    ['lender_client_address', /^Client Address:\s*(.+)$/i]]) {
-    const item = read(pattern, { multiline: true });
+  for (const [key, pattern, multiline] of [['lender_client_name', /^(?:Client|Lender\s*\/\s*Client):\s*(.+)$/i, false],
+    ['lender_client_address', /^(?:Client|Lender(?:\s*\/\s*Client)?) Address:\s*(.*)$/i, true]]) {
+    const item = read(pattern, { multiline });
     if (item) add(key, item.value, item.entry, item.excerpt);
   }
-  const borrowers = entries.filter(entry => /^Borrower Name:\s*\S/i.test(entry.line));
-  if (borrowers.length === 1) add('borrower_name', borrowers[0].line.replace(/^Borrower Name:\s*/i, ''), borrowers[0]);
+  // The start of the instructions ends the order facts, even if prose later
+  // in the engagement packet repeats a borrower label or a sample loan number.
+  const instructions = entries.findIndex(entry => /^Client Instructions$/i.test(entry.line));
+  const borrowers = assignmentBorrowers(instructions < 0 ? entries : entries.slice(0, instructions));
+  for (const item of borrowers) add('borrower_name', item.value, item, item.excerpt);
+  if (borrowers.length > 1) result.conflicts.push({ field_key: 'borrower_name', values: borrowers.map(item => item.value),
+    page_numbers: [...new Set(borrowers.map(item => item.page))] });
+  for (const [key, pattern] of [['loan_number', /^Loan\s+(?:Number|No\.?|#)\s*:\s*(.+)$/i],
+    ['fha_case_number', /^FHA\s+Case\s+(?:Number|No\.?|#)\s*:\s*(.+)$/i]]) {
+    const item = read(pattern);
+    if (item) add(key, assignmentIdentifier(item.value), item.entry, item.excerpt);
+  }
   const purpose = read(/^Transaction Type:\s*(.+?)(?=\s+Legal Description:|$)/i);
-  if (purpose && /^(?:Foreclosure|Liquidation|REO)$/i.test(purpose.value)) {
+  const other = purpose && assignmentOtherDescription(purpose.value);
+  if (other) {
     add('assignment_type', 'other', purpose.entry);
-    add('assignment_explanation', purpose.value, purpose.entry);
+    add('assignment_explanation', other, purpose.entry);
   } else if (purpose) {
     const normalized = normalizeAssignmentType(purpose.value);
     if (normalized) add('assignment_type', normalized, purpose.entry);

@@ -1,4 +1,5 @@
 import { isRetainedNearbySchoolContext } from '../services/nearbySchool.js';
+import { assignmentIdentifier } from './assignmentPageFields.js';
 
 const HOA_FREQUENCIES = new Set([
   "",
@@ -282,6 +283,10 @@ export function validateAssignmentDetails(value, { requireCompletion = true } = 
   }
   if (lenderClientName.length > 500) throw new Error("lender_client_name_too_long");
   if (lenderClientAddress.length > 2000) throw new Error("lender_client_address_too_long");
+  for (const key of ['loan_number', 'fha_case_number']) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string'
+      || (value[key].trim() !== '' && !assignmentIdentifier(value[key])))) throw new Error(`invalid_${key}`);
+  }
   for (const [field, maxLength] of contractTextFields) {
     if (value[field] !== undefined && typeof value[field] !== "string") {
       throw new Error(`invalid_${field}`);

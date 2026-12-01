@@ -9,7 +9,8 @@ import { sfrepDocumentPropertyRole, sfrepSubjectContext } from '../../server/src
 // Use the real pure server field producers, without requiring backend-only
 // PDF dependencies in a frontend-only install. The server integration suite
 // separately exercises the full previewSfrepDocuments public response.
-function serverPreview({ saved = true, hoa = 'true', county = false, lenderPreset = false, fallbackIdentity = false, partyRoles = false } = {}) {
+function serverPreview({ saved = true, hoa = 'true', county = false, lenderPreset = false, fallbackIdentity = false,
+  partyRoles = false, formId = SFREP_FORM_ID, assignmentHeaders = false } = {}) {
   const subject = { accountId: 'SYNTHETIC-SFREP', address: '100 Example Dr', city: 'Garland', postalCode: '75041',
     effectiveDate: '2026-08-31', censusGeography: { tractCode: '018206', status: 'matched', geoid: '48113018206',
       vintage: 'Census2020_Current', updatedAt: '2026-10-03T00:00:00Z' } };
@@ -33,6 +34,7 @@ function serverPreview({ saved = true, hoa = 'true', county = false, lenderPrese
     ['purchase_contract', { subject_property_address: '100 Example Dr, Garland, TX 75041', buyer_name: 'CONTRACT BUYER', seller_name: 'CONTRACT SELLER' }],
     ['other', { subject_property_address: '100 Example Dr, Garland, TX 75041', record_owner_name: 'RECORD OWNER LLC' }]);
   if (lenderPreset) data[partyRoles ? 0 : 1][1].lender_client_name = 'United Wholesale Mortgage';
+  if (assignmentHeaders) Object.assign(data[1][1], { loan_number: '00082291', fha_case_number: '019-0000001' });
   const documents = data.map(([document_type, values], index) => ({ id: index + 1, account_id: subject.accountId,
     assignment_file_id: 4, document_type, processing_status: 'reviewed', upload_date: '2026-10-02',
     title: document_type === 'other' ? 'CAD record' : 'Synthetic source',
@@ -53,13 +55,27 @@ function serverPreview({ saved = true, hoa = 'true', county = false, lenderPrese
   const input = { accountId: subject.accountId, assignmentFileId: 4 };
   const canonical = documents[0].saved_report;
   const { reportXml: _xml, pdfAddenda: _pdfs, ...result } = buildSfrepReportExport({
-    documents: documents.map(document => ({ ...document, property_role: sfrepDocumentPropertyRole(document) })), subjectOnly: true,
+    documents: documents.map(document => ({ ...document, property_role: sfrepDocumentPropertyRole(document) })), subjectOnly: true, formId,
     subjectContext: sfrepSubjectContext(documents), ...(canonical ? { savedReportFields: savedSfrepSubjectFields(canonical, input).fields } : {}) });
   return JSON.parse(JSON.stringify({ ok: true, ...result, preview_digest: 'a'.repeat(64), filename: 'HomeNode-SFREP-file-4.rpti',
     documents: documents.map(({ id, title, file_name, file_size_bytes, processing_status }) => ({ id, title, file_name, file_size_bytes, processing_status })),
     ...(canonical ? { savedReport: { assignmentFileId: 4, assignmentRevision: 2, subjectRevision: fallbackIdentity ? 0 : 1,
       sourceDocumentIds: documents.map(document => document.id) } } : {}) }));
 }
+
+test('legacy 2055 preview accepts exact saved and direct assignment numbers in their separate slots', () => {
+  for (const saved of [true, false]) {
+    const preview = serverPreview({ saved, formId: SFREP_2055_FORM_ID, assignmentHeaders: true });
+    assert.equal(checkSfrepPreview(preview, [1, 2, 3, 4], SFREP_2055_FORM_ID), preview);
+    const items = sfrepSubjectChecklist(preview);
+    assert.deepEqual(items.find(item => item.key === 'loan-number').values, ['00082291']);
+    assert.deepEqual(items.find(item => item.key === 'fha-case-number').values, ['019-0000001']);
+    const wrongSlot = structuredClone(preview);
+    wrongSlot.fields.find(field => field.sourceField === 'loan_number').fieldId = 'WrongHeader';
+    assert.throws(() => checkSfrepPreview(wrongSlot, [1, 2, 3, 4], SFREP_2055_FORM_ID), /invalid/);
+    assert.throws(() => checkSfrepPreview({ ...preview, formId: SFREP_FORM_ID }, [1, 2, 3, 4]), /invalid/);
+  }
+});
 
 function intervalPreview({ saved = true, formId = SFREP_FORM_ID, startDate = '2022-03-07', endDate = '2022-06-22', duplicateSource = false } = {}) {
   const subject = { accountId: 'SYNTHETIC-INTERVAL', address: '100 Example Dr', city: 'Arlington', postalCode: '76010', effectiveDate: '2026-10-18' };

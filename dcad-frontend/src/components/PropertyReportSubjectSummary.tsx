@@ -20,7 +20,7 @@ export default function PropertyReportSubjectSummary({
   return <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
     <SummaryField label="Assessor Parcel Number (APN)" value={displayValue(subject?.assessor_parcel_number)} />
     <SummaryField label="HomeNode Account Number" value={displayValue(accountId)} />
-    <SummaryField label="Borrower" value={displayValue(reportTitleCase(subject?.borrower_name))} />
+    <SummaryField label="Borrower" value={displayValue(subject?.borrower_name)} />
     <SummaryField label="Real Estate Tax Year" value={displayValue(subject?.tax_year)} />
     <SummaryField label="Real Estate Taxes" value={displayValue(subject?.tax_amount)} />
     <SummaryField label="Property Rights Appraised" value={subject?.property_rights === 'fee_simple' ? 'Fee simple' : subject?.property_rights === 'leasehold' ? 'Leasehold' : 'Unknown / not reported'} />

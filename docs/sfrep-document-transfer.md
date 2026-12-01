@@ -133,6 +133,17 @@ Explicit reviewed engagement purposes HELOC, RTL, bridge loan, new construction,
 rehab, and DSCR export the Other checkbox and description as one coherent choice.
 Conflicting purposes suppress both parts until resolved.
 
+For assignment pages, collect explicitly labeled borrowers across the order
+packet, keeping each printed name (including last-name-first commas and
+capitalization) and joining separately identified people with ` & `.
+Use the matching labeled client/address columns; do not use the vendor or
+appraisal management company's details. An explicit Asset Management
+transaction selects **Other**, with `Asset Management` as its description.
+Reviewed Loan Number and FHA Case Number remain separate text values in
+HomeNode Assignment Details. The legacy 2055 sends them respectively to the
+native header `FileNumber` and `CaseNumber` fields, without changing the
+HomeNode workfile identifier or the 1004 header.
+
 ## Server boundary
 
 ### Saved report ownership

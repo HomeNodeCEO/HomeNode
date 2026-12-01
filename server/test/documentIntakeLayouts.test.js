@@ -37,7 +37,9 @@ test('assignment print reads purpose, Address To, subject identity, and combined
   assert.equal(result.source_layout, 'dwelling_blocks_assignment');
   assert.equal(fields.subject_property_address, '100 Sample Grove Drive, Exampleton, TX 75000');
   assert.equal(fields.county, 'Dallas');
-  assert.equal(fields.borrower_name, 'Taylor Example / Morgan Sample');
+  assert.equal(fields.borrower_name, 'Taylor Example & Morgan Sample');
+  assert.equal(fields.loan_number, '999888777');
+  assert.equal(fields.fha_case_number, undefined);
   assert.equal(fields.assignment_type, 'purchase_transaction');
   assert.equal(fields.lender_client_name, 'Example Wholesale Mortgage');
   assert.equal(fields.lender_client_address, undefined, 'the printed lender name is not proof of a preset address');

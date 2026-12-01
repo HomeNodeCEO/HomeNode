@@ -1,4 +1,5 @@
 import { isUrarPlaceholder, isUrarStateCode } from '../util/urarScalarValidation.js';
+import { assignmentIdentifier, assignmentOtherDescription } from '../util/assignmentPageFields.js';
 
 const TITLE = /^(?:\d{1,2}\/\d{1,2}\/\d{2,4},\s+\d{1,2}:\d{2}\s+[AP]M\s+)?Assignment Print\s*\|\s*Dwelling Blocks$/i;
 const FOOTER = /^https:\/\/app\.dwellingblocks\.com\/assignments\/(\d+)\/print\s+(\d+)\/(\d+)$/i;
@@ -60,8 +61,9 @@ export function extractDwellingBlocksAssignment(pages, normalizeAssignmentType) 
       else names.push(name);
     }
     const unique = [...new Set(names)];
-    if (!invalid && unique.length > 0 && unique.length <= 6 && unique.join(' / ').length <= 300) {
-      add('borrower_name', unique.join(' / '), unique.join(' / '), start,
+    const combined = unique.join(' & ');
+    if (!invalid && unique.length > 0 && unique.length <= 6 && combined.length <= 300) {
+      add('borrower_name', combined, combined, start,
         ['Contacts', ...unique.flatMap(name => ['Borrower', name])].join('\n'), 'borrower_contacts');
     } else result.unresolved.push({ field_key: 'borrower_name', reason: 'assignment_print_borrower_contacts_ambiguous' });
   } else result.unresolved.push({ field_key: 'borrower_name', reason: 'assignment_print_borrower_contacts_ambiguous' });
@@ -69,9 +71,18 @@ export function extractDwellingBlocksAssignment(pages, normalizeAssignmentType) 
     const lines = prepared[entry.page_number - 1], value = lines[entry.index + 1];
     if (!safe(value) || LABEL.test(value) || TITLE.test(value) || FOOTER.test(value)) continue;
     if (/^Appraisal Purpose$/i.test(entry.line)) {
-      const normalized = normalizeAssignmentType(value);
-      if (normalized) add('assignment_type', value, normalized, entry, `${entry.line}\n${value}`);
+      const other = assignmentOtherDescription(value);
+      const normalized = other ? 'other' : normalizeAssignmentType(value);
+      if (normalized) {
+        add('assignment_type', value, normalized, entry, `${entry.line}\n${value}`);
+        if (other) add('assignment_explanation', value, other, entry, `${entry.line}\n${value}`);
+      }
       else result.unresolved.push({ field_key: 'assignment_type', reason: 'assignment_print_purpose_unrecognized' });
+    }
+    if (/^(?:Loan|FHA Case) Number$/i.test(entry.line)) {
+      const key = /^loan/i.test(entry.line) ? 'loan_number' : 'fha_case_number';
+      const identifier = assignmentIdentifier(value);
+      if (identifier) add(key, value, identifier, entry, `${entry.line}\n${value}`);
     }
     if (/^Property Type$/i.test(entry.line)) add('property_type', value, value, entry, `${entry.line}\n${value}`);
     if (/^Address To$/i.test(entry.line)) {

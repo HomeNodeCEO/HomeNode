@@ -1,5 +1,6 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import { buildUrarSubjectEvidence, identifyUrarSubjectSource } from "./urarSubjectEvidence.js";
+import { isAppraisalOrderAssignment } from "./appraisalOrderAssignment.js";
 import { isDwellingBlocksAssignment } from './dwellingBlocksAssignment.js';
 import { trecContractSubjectIdentityCandidate } from "./trecContractSubjectIdentity.js";
 import { isTarrantCadSummary } from './tarrantCadSubjectEvidence.js';
@@ -1012,6 +1013,7 @@ export function classifyDocument({ requestedType = "other", fileName = "", pages
   // earnest-money language. Its own filename must not make it the main sale
   // contract when the uploader left the type on Other.
   if (/\b(?:th+ird[ -]?party financing|non[ -]?realty|addend(?:um|a)|amendment|rider)\b/i.test(fileName)) return "other";
+  if (isAppraisalOrderAssignment(pages)) return "engagement_letter";
   if (/one\s+to\s+four\s+family\s+residential\s+contract|earnest\s+money|purchase\s+contract/.test(sample)) {
     return "purchase_contract";
   }

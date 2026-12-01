@@ -31,7 +31,7 @@ test("Subject presentation is shared by saved HomeNode values and SFREP without 
     assert.equal(fields.StreetAddress, "100 Example Dr");
     assert.equal(fields.City, "Garland");
     assert.equal(fields.ZipCode, "75041");
-    assert.equal(fields.BorrowerName, "Morgan Example");
+    assert.equal(fields.BorrowerName, "MORGAN EXAMPLE");
     assert.equal(fields.OwnerName, "Taylor Casey Jr & Sample Jordan");
     assert.equal(fields.NeighborhoodName, "Example Park");
     assert.equal(fields.LenderClientCompanyUnparsedAddress, "400 Test Avenue, Austin, TX 78701");

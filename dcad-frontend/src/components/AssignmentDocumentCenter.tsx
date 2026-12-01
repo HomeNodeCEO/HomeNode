@@ -84,6 +84,8 @@ const FIELD_LABELS: Record<string, string> = {
   pud: 'Explicit PUD Status (true / false)',
   lender_client_name: 'Lender / Client',
   lender_client_address: 'Lender / Client Address',
+  loan_number: 'Loan Number',
+  fha_case_number: 'FHA Case Number',
   subject_property_address: 'Assignment Property Address',
   subject_street_address: 'Subject Street Address',
   subject_city: 'Subject City',

@@ -264,6 +264,8 @@ export interface AssignmentDetailsPayload {
   assignment_explanation?: string;
   lender_client_name?: string;
   lender_client_address?: string;
+  loan_number?: string;
+  fha_case_number?: string;
   subject_under_contract?: boolean;
   contract_arms_length?: boolean | null;
   contract_buyer_names?: string;

@@ -49,7 +49,7 @@ test('Subject editor displays formatted values without mutating retained CAD and
   assert.equal(editor.property_location.postal_code, '75060');
   assert.equal(editor.property_location.subdivision, 'Example Park');
   assert.equal(editor.property_location.census_tract, '12.34');
-  assert.equal(editor.urar_subject.borrower_name, 'Morgan Example');
+  assert.equal(editor.urar_subject.borrower_name, 'MORGAN EXAMPLE');
   assert.equal(editor.owner.parties[1].owner_name, 'Sample Jordan');
   assert.equal(editor.urar_subject.listing_history_summary, before.urar_subject.listing_history_summary);
   assert.deepEqual(editor.legal_description.lines, before.legal_description.lines);

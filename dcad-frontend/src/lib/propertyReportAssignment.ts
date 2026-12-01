@@ -45,6 +45,8 @@ export function assignmentDraftFromDetail(value?: AssignmentDetails): Assignment
     assignment_explanation: value?.assignment_explanation || "",
     lender_client_name: value?.lender_client_name || "",
     lender_client_address: value?.lender_client_address || "",
+    loan_number: value?.loan_number || "",
+    fha_case_number: value?.fha_case_number || "",
     subject_under_contract: Boolean(value?.subject_under_contract),
     contract_arms_length: typeof value?.contract_arms_length === "boolean"
       ? value.contract_arms_length

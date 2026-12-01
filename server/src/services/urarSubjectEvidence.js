@@ -4,6 +4,7 @@ import { extractMlsListingPriceHistory, isMlsListingHistory } from "./mlsListing
 import { extractDwellingBlocksAssignment, isDwellingBlocksAssignment } from "./dwellingBlocksAssignment.js";
 import { extractAppraisalOrderAssignment } from './appraisalOrderAssignment.js';
 import { isTarrantCadSummary, buildTarrantCadSubjectEvidence } from './tarrantCadSubjectEvidence.js';
+import { assignmentBorrowers, assignmentIdentifier, assignmentOtherDescription } from '../util/assignmentPageFields.js';
 
 /**
  * Conservative, page-cited Subject suggestions from already-extracted PDF text.
@@ -102,8 +103,9 @@ const referenceAddressFields = addressFields.map(([key, labels, normalize]) => [
 const parcelLabels = ["apn", "parcel number", "parcel id", "assessor parcel number", "assessors parcel number"];
 const RULES = {
   engagement_letter: [
-    ["borrower_name", ["borrower", "borrowers", "borrower name", "borrower names"], shortText],
     ["assignment_type", ["assignment type", "assignment purpose", "loan purpose", "transaction type"], assignment],
+    ["loan_number", ["loan number", "loan no"], assignmentIdentifier],
+    ["fha_case_number", ["fha case number", "fha case no"], assignmentIdentifier],
     ["lender_client_name", ["lender/client", "lender/client name", "lender name", "client name", "lender", "client"], shortText],
     ["lender_client_address", ["lender/client address", "lender address", "client address"], textValue],
     ["property_type", ["subject property type", "property type"], shortText],
@@ -442,13 +444,24 @@ export function buildUrarSubjectEvidence({ documentType = "other", pages = [], s
       evidence_excerpt: evidence.slice(0, 2_000), extraction_method: `urar_subject_${source}_${method}`, review_status: "suggested" });
   };
   if (source === "mls_sheet") addMlsHeadingIdentity(entries, add);
+  if (source === "engagement_letter") {
+    const end = entries.findIndex(entry => /^Client Instructions$/i.test(entry.line));
+    const borrowers = assignmentBorrowers(end < 0 ? entries : entries.slice(0, end), (reason, page_number) =>
+      issue(unresolved, { field_key: "borrower_name", reason, ...(page_number ? { page_number } : {}) }));
+    for (const item of borrowers) {
+      add("borrower_name", item.value, item.value, { page_number: item.page }, item.excerpt);
+    }
+  }
   for (const candidate of candidates) found.add(candidate.field_key);
   for (let index = 0; index < entries.length; index += 1) {
     const entry = entries[index];
     const match = entry.line.match(/^([A-Za-z][A-Za-z /()#.'-]{0,55}?)\s*[:=]\s*(.*)$/);
     // A bare label on its own line is explicit evidence too. Do not split an
     // arbitrary unlabeled sentence or column by guessing where its value starts.
-    const rule = rules.get(labelKey(match ? match[1] : entry.line));
+    const printedLabel = match ? match[1] : entry.line;
+    const expandedLabel = source === "engagement_letter"
+      ? printedLabel.replace(/^((?:loan|fha case))\s*#\s*$/i, "$1 number") : printedLabel;
+    const rule = rules.get(labelKey(expandedLabel));
     if (!rule) continue;
     found.add(rule.key);
     if (source === "realist" && rule.key === "tax_amount" && labelKey(match ? match[1] : entry.line) === "tax amount"
@@ -503,6 +516,12 @@ export function buildUrarSubjectEvidence({ documentType = "other", pages = [], s
         add("hoa_frequency", withFrequency[2], frequency(withFrequency[2]), entry, evidence.join("\n"));
         found.add("hoa_frequency"); continue;
       }
+    }
+    const otherPurpose = rule.key === "assignment_type" && assignmentOtherDescription(raw);
+    if (otherPurpose) {
+      add("assignment_type", raw, "other", entry, evidence.join("\n"));
+      add("assignment_explanation", raw, otherPurpose, entry, evidence.join("\n"));
+      continue;
     }
     const normalized = rule.normalize(raw);
     if (normalized == null) { issue(unresolved, { field_key: rule.key, page_number: entry.page_number, reason: "labeled_value_unparseable" }); continue; }

@@ -1,6 +1,7 @@
 import { parseStructuredAddress } from "../util/structuredAddress.js";
 import { isUrarPlaceholder, isUrarStateCode } from "../util/urarScalarValidation.js";
 import { formatSubjectPresentationValue } from "../util/subjectPresentation.js";
+import { assignmentIdentifier } from "../util/assignmentPageFields.js";
 import { sfrepDocumentParcelMismatch } from './sfrepSubjectContext.js';
 import { projectSfrepContractSection } from './sfrepContractSection.js';
 import { projectSfrepNeighborhoodSection } from './sfrepNeighborhoodSection.js';
@@ -73,7 +74,7 @@ function money(value) {
 const WHOLE_DOLLAR_FIELDS = new Set(["RealEstateTaxAmount", "AssessmentAmount"]);
 const PRESENTATION_SOURCE_FIELDS = Object.freeze({
   StreetAddress: "subject_street_address", City: "subject_city", ZipCode: "subject_zip",
-  BorrowerName: "borrower_name", OwnerName: "owner_name", NeighborhoodName: "neighborhood_name",
+  OwnerName: "owner_name", NeighborhoodName: "neighborhood_name",
   LenderClientCompanyUnparsedAddress: "lender_client_address",
 });
 const DISPLAY_FORMAT_FIELDS = new Set([...WHOLE_DOLLAR_FIELDS, "LegalDescription", ...Object.keys(PRESENTATION_SOURCE_FIELDS)]);
@@ -152,6 +153,10 @@ const identity = (value) => value;
 const MAPPINGS = Object.freeze({
   file_number: ["FileNumber", identity],
   case_number: ["CaseNumber", identity],
+  // User's legacy 2055 header convention: loan -> native File # and FHA
+  // -> native additional/case number. Never replace the HomeNode workfile ID.
+  loan_number: ["FileNumber", assignmentIdentifier],
+  fha_case_number: ["CaseNumber", assignmentIdentifier],
   subject_street_address: ["StreetAddress", identity],
   subject_city: ["City", identity],
   subject_state: ["State", (value) => isUrarStateCode(value) ? value.toUpperCase() : null],
@@ -527,13 +532,18 @@ export function buildSfrepReportExport({
     'tax_amount', 'real_estate_tax_year', 'real_estate_tax_amount', 'neighborhood_name', 'subdivision_name',
     'pud', 'is_pud', 'property_type', 'property_rights', 'property_rights_appraised', 'assignment_type', 'assignment_explanation', 'lender_client_name',
     'lender_client_address', 'offered_for_sale_prior_12_months', 'subject_offered_for_sale_prior_12_months',
-    'list_date', 'hoa_dues_amount', 'hoa_frequency', 'census_tract', 'listing_history_summary']);
+    'list_date', 'hoa_dues_amount', 'hoa_frequency', 'census_tract', 'listing_history_summary',
+    'loan_number', 'fha_case_number']);
+  const assignmentHeaders = new Set(['loan_number', 'fha_case_number']);
+  const includeAssignmentHeaders = forReportPersistence || formId === SFREP_2055_FORM_ID;
   if (savedReportFields !== undefined) {
     if (!Array.isArray(savedReportFields) || savedReportFields.length > 30) fail('sfrep_invalid_saved_report');
     for (const saved of savedReportFields) {
       if (!subjectSources.has(saved.sourceField) || !(saved.provenance?.kind === 'saved_report'
         || (saved.provenance?.kind === 'account_reference' && saved.provenance.rule === 'canonical_county_subject_identity_v1')))
         fail('sfrep_invalid_saved_report');
+      if (assignmentHeaders.has(saved.sourceField)
+        && (!includeAssignmentHeaders || typeof saved.value !== 'string')) continue;
       const value = textValue(typeof saved.value === 'boolean' ? String(saved.value) : saved.value);
       if (value === null) continue;
       if (saved.sourceField === 'assignment_explanation' && !savedReportFields.some(field =>
@@ -582,6 +592,7 @@ export function buildSfrepReportExport({
       if (candidate?.review_status !== "confirmed") continue;
       const sourceField = typeof candidate.field_key === "string" ? candidate.field_key : "";
       if (savedReportFields !== undefined && subjectSources.has(sourceField)) continue;
+      if (assignmentHeaders.has(sourceField) && !includeAssignmentHeaders) continue;
       // These confirmed terms are projected together with a single contract
       // receipt below; they are not unsupported Subject-section fields.
       if (contractSection && document.document_type === 'purchase_contract' && CONTRACT_SECTION_TERMS.has(sourceField)) continue;
@@ -613,7 +624,8 @@ export function buildSfrepReportExport({
         omit(entry, 'Reviewed PDF APN differs from the canonical county account; quarantined pending review. County-backed identity is retained.');
         continue;
       }
-      if (['assignment_type', 'assignment_explanation'].includes(sourceField) && document.document_type !== "engagement_letter") {
+      if ((['assignment_type', 'assignment_explanation'].includes(sourceField) || assignmentHeaders.has(sourceField))
+        && document.document_type !== "engagement_letter") {
         omit(entry, "Subject assignment type must come from reviewed engagement evidence; a purchase-contract classification is not the assignment instruction.");
         continue;
       }
@@ -630,6 +642,10 @@ export function buildSfrepReportExport({
       }
       if (PROPERTY_RIGHTS_FIELDS.has(sourceField)) hasReviewedRights = true;
       const rawValue = candidate.confirmed_value ?? candidate.normalized_value ?? candidate.raw_value;
+      if (assignmentHeaders.has(sourceField) && typeof rawValue !== 'string') {
+        omit(entry, "Assignment identifiers require reviewed text, not a coerced number.");
+        continue;
+      }
       // Pending is meaningful MLS status, not an unknown value. It still has
       // no scalar export mapping; keep the accurate composite-field omission.
       const value = sourceField === "listing_status" && typeof rawValue === "string" && /^pending$/i.test(rawValue.trim())

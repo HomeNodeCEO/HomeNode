@@ -28,6 +28,8 @@ export const CUSTOM_SUBJECT_FIELD_DESCRIPTORS = Object.freeze([
   descriptor('listing_history_summary', 'subject', ['urar_subject', 'listing_history_summary'], 'CurrentPriorListingDataSources'),
   descriptor('lender_client_name', 'assignment', ['lender_client_name'], 'LenderClientCompanyName'),
   descriptor('lender_client_address', 'assignment', ['lender_client_address'], 'LenderClientCompanyUnparsedAddress'),
+  descriptor('loan_number', 'assignment', ['loan_number'], 'FileNumber'),
+  descriptor('fha_case_number', 'assignment', ['fha_case_number'], 'CaseNumber'),
   descriptor('assignment_type', 'assignment', ['assignment_types'], 'AssignmentTypePurchaseCheckBox', 'AssignmentTypeRefinanceCheckBox', 'AssignmentTypeOtherCheckBox', 'AssignmentTypeOtherDescription'),
   descriptor('assignment_explanation', 'assignment', ['assignment_explanation'], 'AssignmentTypeOtherDescription'),
   descriptor('pud', 'assignment', ['pud'], 'PropertyTypePUDCheckBox'),
@@ -49,7 +51,8 @@ const CAD_FIELDS = new Set(['subject_property_address', 'subject_street_address'
   'subject_state', 'subject_zip', 'subject_zip_code', 'county', 'assessor_parcel_number',
   'assessors_parcel_number', 'owner_name', 'record_owner_name', 'legal_description',
   'neighborhood_name', 'subdivision_name']);
-const ENGAGEMENT_FIELDS = new Set(['borrower_name', 'assignment_type', 'assignment_explanation', 'lender_client_name', 'lender_client_address']);
+const ENGAGEMENT_FIELDS = new Set(['borrower_name', 'assignment_type', 'assignment_explanation', 'lender_client_name',
+  'lender_client_address', 'loan_number', 'fha_case_number']);
 const MLS_FIELDS = new Set(['pud', 'is_pud', 'hoa_dues_amount', 'hoa_frequency', 'list_date',
   'offered_for_sale_prior_12_months', 'subject_offered_for_sale_prior_12_months']);
 const REALIST_FIELDS = new Set(['tax_year', 'tax_amount', 'real_estate_tax_year', 'real_estate_tax_amount']);
@@ -138,6 +141,7 @@ export function projectCustomSubjectDocuments(documents = []) {
     const document = scoped.find(item => item.id === field.documentId);
     const candidate = document?.candidates.find(item => Number(item.id) === field.candidateId);
     if (definition.key === 'assignment_explanation' && candidate?.field_key !== 'assignment_explanation') continue;
+    if (['loan_number', 'fha_case_number'].includes(definition.key) && field.sourceField !== definition.key) continue;
     if (definition.key === 'assignment_type') {
       value = field.fieldId === 'AssignmentTypePurchaseCheckBox' ? 'purchase_transaction'
         : field.fieldId === 'AssignmentTypeRefinanceCheckBox' ? 'refinance'
@@ -250,6 +254,10 @@ export function mergeCustomSubjectApplication({ subject = {}, assignmentDetails 
     // Rejection of an unavailable extraction can retire receipts, but cannot
     // apply another source or revalidate any previously stale receipt.
     if (invalidateOnly) continue;
+    if (key === 'assignment_explanation' && readCustomSubjectValue(result, 'assignment_type') !== 'other') {
+      warnings.push('assignment_explanation: the saved assignment type is not Other; the reviewed explanation was not applied.');
+      continue;
+    }
     const explicitlyReviewed = Number.isSafeInteger(reviewedDocumentId) && reviewedDocumentId > 0
       && (proposal.provenance.documentId === reviewedDocumentId || proposal.provenance.kind === 'user_default'
         || proposal.provenance.kind === 'account_reference'

@@ -48,7 +48,7 @@ export function formatNeighborhoodDisplayName(value) {
 
 export function formatSubjectPresentationValue(sourceField, value) {
   if (['subject_property_address', 'subject_street_address', 'lender_client_address'].includes(sourceField)) return formatSubjectAddress(value);
-  if (['subject_city', 'borrower_name', 'owner_name', 'record_owner_name'].includes(sourceField)) return titleCaseSubjectText(value);
+  if (['subject_city', 'owner_name', 'record_owner_name'].includes(sourceField)) return titleCaseSubjectText(value);
   if (['subject_zip', 'subject_zip_code'].includes(sourceField)) return formatSubjectZip(value);
   if (['neighborhood_name', 'subdivision_name'].includes(sourceField)) return formatNeighborhoodDisplayName(value);
   return value;

@@ -363,6 +363,13 @@ function validField(value: unknown): value is SfrepField {
     || (value.candidateId !== null && !positiveId(value.candidateId))
     || (value.type !== 'TextField' && value.type !== 'CheckBoxField') || !record(value.provenance)) return false;
   const provenance = value.provenance;
+  if (value.sourceField === 'loan_number' || value.sourceField === 'fha_case_number') {
+    const destination = value.sourceField === 'loan_number' ? 'FileNumber' : 'CaseNumber';
+    if (value.fieldId !== destination || value.type !== 'TextField'
+      || !/^(?=[A-Za-z0-9 ./#-]*\d)[A-Za-z0-9][A-Za-z0-9 ./#-]{0,79}$/.test(value.value as string)
+      || (provenance.kind === 'reviewed_document' ? provenance.documentType !== 'engagement_letter'
+        : provenance.kind !== 'saved_report' || provenance.sectionKey !== 'report.assignment_details')) return false;
+  }
   if (provenance.sourceField !== value.sourceField || provenance.documentId !== value.documentId
     || provenance.candidateId !== value.candidateId || !validFormatting(value, provenance)) return false;
   if (value.sourceField === 'neighborhood' && !validNeighborhoodField(value)) return false;
@@ -465,6 +472,7 @@ export function checkSfrepPreview(value: unknown, selectedDocumentIds?: readonly
     || typeof value.preview_digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.preview_digest)
     || !validText(value.filename) || !value.filename.toLowerCase().endsWith('.rpti')
     || !Array.isArray(value.fields) || !value.fields.every(validField)
+    || (expectedFormId !== SFREP_2055_FORM_ID && value.fields.some(field => ['loan_number', 'fha_case_number'].includes(field.sourceField)))
     || new Set(value.fields.map(field => field.fieldId)).size !== value.fields.length
     || !validDateContext(value.effectiveDateContext)
     || !Array.isArray(value.assumptions) || value.assumptions.length > 2_001 || !value.assumptions.every(item => record(item)
@@ -635,11 +643,15 @@ const SUBJECT_ITEMS: SubjectItem[] = [
   { key: 'census', label: 'Census tract', fieldIds: ['CensusTract'], sourceFields: ['census_tract'] },
   { key: 'pud', label: 'PUD status', fieldIds: ['PropertyTypePUDCheckBox'], sourceFields: ['pud', 'is_pud', 'property_type'], note: 'HOA dues or membership do not establish PUD eligibility; an HOA-based workflow default needs appraiser confirmation. An omitted checkbox is not No.' },
   { key: 'property-rights', label: 'Property rights / fee simple', fieldIds: [feeSimpleField, 'PropertyRightsAppraisedLeaseholdCheckBox'], sourceFields: ['property_rights', 'property_rights_appraised'] },
-  { key: 'assignment', label: 'Assignment type', fieldIds: ['AssignmentTypePurchaseCheckBox', 'AssignmentTypeRefinanceCheckBox', 'AssignmentTypeOtherCheckBox', 'AssignmentTypeOtherDescription'], sourceFields: ['assignment_type'] },
+  { key: 'assignment', label: 'Assignment type', fieldIds: ['AssignmentTypePurchaseCheckBox', 'AssignmentTypeRefinanceCheckBox', 'AssignmentTypeOtherCheckBox', 'AssignmentTypeOtherDescription'], sourceFields: ['assignment_type', 'assignment_explanation'] },
   { key: 'lender', label: 'Lender / client', fieldIds: ['LenderClientCompanyName'], sourceFields: ['lender_client_name'] },
   { key: 'lender-address', label: 'Lender / client address', fieldIds: ['LenderClientCompanyUnparsedAddress'], sourceFields: ['lender_client_address'] },
   { key: 'listing', label: 'Offered for sale in prior 12 months', fieldIds: ['CurrentPriorListingYesCheckBox', 'CurrentPriorListingNoCheckBox'], sourceFields: ['list_date', 'offered_for_sale_prior_12_months', 'subject_offered_for_sale_prior_12_months'], note: 'No MLS evidence is not a No answer. Review listing details and the effective-date window.' },
   { key: 'listing-history', label: 'Listing history', fieldIds: ['CurrentPriorListingDataSources'], sourceFields: ['listing_history_summary'] },
+];
+const EXTERIOR_HEADER_ITEMS: SubjectItem[] = [
+  { key: 'loan-number', label: 'Loan Number (upper right)', fieldIds: ['FileNumber'], sourceFields: ['loan_number'] },
+  { key: 'fha-case-number', label: 'FHA Case Number (lower right)', fieldIds: ['CaseNumber'], sourceFields: ['fha_case_number'] },
 ];
 const CHECKBOX_LABELS: Record<string, string> = {
   [feeSimpleField]: 'Fee simple', PropertyRightsAppraisedLeaseholdCheckBox: 'Leasehold',
@@ -659,7 +671,8 @@ function formattingNeedsReview(field: SfrepField): boolean {
 }
 /** Export coverage only: absence never asserts a negative answer or a complete report. */
 export function sfrepSubjectChecklist(preview: SfrepPreview): SfrepSubjectChecklistItem[] {
-  return SUBJECT_ITEMS.map(item => {
+  const items = preview.formId === SFREP_2055_FORM_ID ? [...EXTERIOR_HEADER_ITEMS, ...SUBJECT_ITEMS] : SUBJECT_ITEMS;
+  return items.map(item => {
     const fields = preview.fields.filter(field => item.fieldIds.includes(field.fieldId));
     const unmappedPartyFields = item.unmappedPartyFields || [];
     const hasMappedParty = unmappedPartyFields.length > 0 && fields.some(field => item.sourceFields.includes(field.sourceField));

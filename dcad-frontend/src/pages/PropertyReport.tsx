@@ -2066,6 +2066,15 @@ function AddressHero({
               placeholder="Lender / client address"
               aria-label="Lender or client address"
             />
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {([['loan_number', 'Loan Number'], ['fha_case_number', 'FHA Case Number']] as const).map(([key, label]) => (
+                <label key={key} className="text-left text-xs font-semibold text-slate-600">
+                  {label}
+                  <input type="text" maxLength={80} className="input input-bordered input-sm w-full bg-white"
+                    value={assignmentDraft[key] || ""} onChange={(event) => updateAssignment(key, event.target.value)} />
+                </label>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => void saveAssignmentFromSection()}

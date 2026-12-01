@@ -171,7 +171,7 @@ export function editablePropertyReportSectionValue(
     case "report.subject_identification":
       return {
         urar_subject: {
-          borrower_name: reportTitleCase(detail?.urar_subject?.borrower_name),
+          borrower_name: detail?.urar_subject?.borrower_name ?? "",
           assessor_parcel_number: detail?.urar_subject?.assessor_parcel_number ?? "",
           tax_year: detail?.urar_subject?.tax_year ?? "",
           tax_amount: detail?.urar_subject?.tax_amount ?? "",
@@ -289,6 +289,8 @@ export function editablePropertyReportSectionValue(
         assignment_explanation: detail?.assignment_details?.assignment_explanation || "",
         lender_client_name: detail?.assignment_details?.lender_client_name || "",
         lender_client_address: detail?.assignment_details?.lender_client_address || "",
+        loan_number: detail?.assignment_details?.loan_number || "",
+        fha_case_number: detail?.assignment_details?.fha_case_number || "",
         subject_under_contract: Boolean(detail?.assignment_details?.subject_under_contract),
         contract_arms_length: typeof detail?.assignment_details?.contract_arms_length === "boolean"
           ? detail.assignment_details.contract_arms_length

@@ -1,7 +1,7 @@
 import {
   CUSTOM_SUBJECT_FIELD_DESCRIPTORS, readCustomSubjectValue, projectCustomSubjectDocuments, subjectDocumentSourceKind,
 } from './customSubjectApplication.js';
-import { formatSubjectPresentationValue } from '../util/subjectPresentation.js';
+import { formatSubjectPresentationValue, titleCaseSubjectText } from '../util/subjectPresentation.js';
 import { isUrarStateCode } from '../util/urarScalarValidation.js';
 import { parseStructuredAddress } from '../util/structuredAddress.js';
 import { normalizePropertyCity } from '../util/propertySearch.js';
@@ -198,8 +198,11 @@ export function savedSfrepSubjectFields(saved, input) {
       const proof = proposal?.provenance;
       // Older receipts retain their exact capitals/ZIP+4/phase suffix. A pure
       // presentation update does not invalidate otherwise identical evidence.
+      const samePresentation = same(proposal?.value, formatSubjectPresentationValue(descriptor.key, value))
+        || (descriptor.key === 'borrower_name' && typeof proposal?.value === 'string'
+          && same(titleCaseSubjectText(proposal.value), value));
       const valid = receipt.status === 'current' && proposal
-        && same(proposal.value, formatSubjectPresentationValue(descriptor.key, value)) && proof
+        && samePresentation && proof
         && same(receipt.reviewedSourceValue, proposal.sourceValue)
         && PROOF_KEYS.every(key => same(receipt[key], proof[key]));
       // Older files can hold a valid reviewed value from a different source.

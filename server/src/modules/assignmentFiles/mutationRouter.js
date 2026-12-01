@@ -51,6 +51,8 @@ const ASSIGNMENT_VALIDATION_ERRORS = new Set([
   "other_assignment_type_requires_explanation",
   "invalid_lender_client_name",
   "invalid_lender_client_address",
+  "invalid_loan_number",
+  "invalid_fha_case_number",
   "lender_client_name_too_long",
   "lender_client_address_too_long",
   "invalid_subject_under_contract",
